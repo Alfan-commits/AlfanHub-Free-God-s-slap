@@ -1,0 +1,137 @@
+-- AlfanHub 👑🔥 ULTRA-GILA (Multi-fire per frame, configurable)
+-- WARNING: VERY HIGH RISK (lag, disconnect, ban). TEST IN PRIVATE SERVER.
+
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/bloodball/-back-ups-for-libs/main/wall%20v3"))()
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+-- Cari tool & event helpers
+local function findGodTool()
+    local function search(container)
+        if not container then return nil end
+        for _,v in pairs(container:GetChildren()) do
+            if v:IsA("Tool") and string.find(string.lower(v.Name), "god") then
+                return v
+            end
+        end
+        return nil
+    end
+    return search(LocalPlayer.Character) or search(LocalPlayer.Backpack)
+end
+
+local function findToolEvent(tool)
+    if not tool then return nil end
+    local ev = tool:FindFirstChild("Event") or tool:FindFirstChildWhichIsA("RemoteEvent")
+    if ev then return ev end
+    for _,d in pairs(tool:GetDescendants()) do
+        if d:IsA("RemoteEvent") then return d end
+    end
+    return nil
+end
+
+local function findEquipEvent()
+    return ReplicatedStorage:FindFirstChild("EquipSlapEvent") or ReplicatedStorage:FindFirstChildWhichIsA("RemoteEvent")
+end
+
+-- state
+local autoSlap = false
+local autoTimeStop = false
+local SpamPerFrame = 50 -- default (change via UI). Range recommended: 1..500
+
+-- Create UI
+local w = library:CreateWindow("AlfanHub 👑🔥 ULTRA-GILA")
+local b = w:CreateFolder("Main Features")
+
+-- Toggle Slap All
+b:Toggle("Slap All Player (Ultra-Gila)", function(state)
+    autoSlap = state
+end)
+
+-- Toggle TimeStop
+b:Toggle("Spam TimeStop (Ultra-Gila)", function(state)
+    autoTimeStop = state
+end)
+
+-- Slider / Box to configure spam per frame
+local slider = b:Slider("Spam Per Frame", {
+    min = 1;
+    max = 500;
+    precise = true;
+}, function(value)
+    SpamPerFrame = math.clamp(math.floor(value), 1, 500)
+end)
+
+-- Also provide textbox to set exact number quickly
+b:Box("Set Spam Per Frame (number)", "number", function(val)
+    local v = tonumber(val) or SpamPerFrame
+    v = math.clamp(math.floor(v), 1, 500)
+    SpamPerFrame = v
+    slider:Refresh(v)
+end)
+
+-- Get Slap button
+b:Button("Get Slap 999 Robux", function()
+    local e = findEquipEvent()
+    if e then
+        pcall(function() e:FireServer("God's Hand") end)
+    end
+end)
+
+-- Emergency kill switch button
+b:Button("EMERGENCY STOP (turn everything OFF)", function()
+    autoSlap = false
+    autoTimeStop = false
+end)
+
+-- Status label
+local statusLabel = b:Label("Status: Ready", {
+    TextSize = 18;
+    TextColor = Color3.fromRGB(255,255,255);
+    BgColor = Color3.fromRGB(40,40,40);
+})
+
+-- Internal helper: do multi-fire safely inside pcall
+local function fireSlash(ev, target)
+    -- try several argument shapes (keeps original 'slash' pattern)
+    pcall(function() ev:FireServer("slash", target, Vector3.new(7.16,0,-6.97)) end)
+    pcall(function() ev:FireServer({"slash", target, Vector3.new(7.16,0,-6.97)}) end)
+end
+
+-- Ultra-gila loops on RenderStepped for max throughput
+RunService.RenderStepped:Connect(function()
+    if autoSlap then
+        local tool = findGodTool()
+        local ev = findToolEvent(tool) or findEquipEvent()
+        if not ev then
+            statusLabel:Refresh("Status: Event not found (God's Hand / EquipSlapEvent).")
+        else
+            -- perform SpamPerFrame rounds within the same frame
+            for i = 1, SpamPerFrame do
+                for _, plr in pairs(Players:GetPlayers()) do
+                    if plr ~= LocalPlayer and plr.Character then
+                        fireSlash(ev, plr.Character)
+                    end
+                end
+            end
+            statusLabel:Refresh("Status: Slap spam sent x"..tostring(SpamPerFrame))
+        end
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if autoTimeStop then
+        local tool = findGodTool()
+        local ev = findToolEvent(tool)
+        if not ev then
+            statusLabel:Refresh("Status: TimeStop Event not found.")
+        else
+            for i = 1, SpamPerFrame do
+                pcall(function() ev:FireServer("timestop") end)
+            end
+            statusLabel:Refresh("Status: Timestop spam sent x"..tostring(SpamPerFrame))
+        end
+    end
+end)
